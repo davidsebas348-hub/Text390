@@ -1,24 +1,19 @@
+-- TOGGLE
+getgenv().NPC_HP = not getgenv().NPC_HP
+if not getgenv().NPC_HP then
+	for _,v in pairs(workspace:GetDescendants()) do
+		if v.Name == "ESP_HP" then
+			v:Destroy()
+		end
+	end
+	return
+end
+
 repeat task.wait() until game:IsLoaded()
 
 local RunService = game:GetService("RunService")
 local Enemies = workspace:WaitForChild("Enemies")
 
---------------------------------------------------
--- TOGGLE
---------------------------------------------------
-if _G.NPC_HP_ESP == nil then
-	_G.NPC_HP_ESP = false
-end
-
-_G.NPC_HP_ESP = not _G.NPC_HP_ESP
-
-if not _G.NPC_HP_CONNS then
-	_G.NPC_HP_CONNS = {}
-end
-
---------------------------------------------------
--- COLOR
---------------------------------------------------
 local function getColor(name)
 	name = string.lower(name)
 
@@ -35,17 +30,13 @@ local function getColor(name)
 	end
 end
 
---------------------------------------------------
--- CREAR
---------------------------------------------------
-local function create(NPC)
-	if not _G.NPC_HP_ESP then return end
+local function create(npc)
+	if not getgenv().NPC_HP then return end
+	if npc:FindFirstChild("ESP_HP") then return end
 
-	local root = NPC:FindFirstChild("HumanoidRootPart")
-	local hum = NPC:FindFirstChildOfClass("Humanoid")
+	local root = npc:FindFirstChild("HumanoidRootPart")
+	local hum = npc:FindFirstChildOfClass("Humanoid")
 	if not root or not hum then return end
-
-	if root:FindFirstChild("ESP_HP") then return end
 
 	local bill = Instance.new("BillboardGui")
 	bill.Name = "ESP_HP"
@@ -59,77 +50,25 @@ local function create(NPC)
 	txt.BackgroundTransparency = 1
 	txt.TextSize = 14
 	txt.Font = Enum.Font.SourceSansBold
-	txt.TextColor3 = getColor(NPC.Name)
+	txt.TextColor3 = getColor(npc.Name)
 	txt.TextStrokeTransparency = 0
 	txt.TextStrokeColor3 = Color3.new(0,0,0)
 	txt.Parent = bill
 
-	bill.Parent = root
-
-	-- 🔥 guardar referencia para loop global
-	table.insert(_G.NPC_HP_CONNS, {hum = hum, label = txt})
-end
-
---------------------------------------------------
--- LIMPIAR
---------------------------------------------------
-local function removeAll()
-	for _,npc in ipairs(Enemies:GetChildren()) do
-		local root = npc:FindFirstChild("HumanoidRootPart")
-		if root then
-			local esp = root:FindFirstChild("ESP_HP")
-			if esp then esp:Destroy() end
+	RunService.RenderStepped:Connect(function()
+		if npc and npc.Parent and hum then
+			txt.Text = "HP: "..math.floor(hum.Health)
 		end
-	end
+	end)
+
+	bill.Parent = npc
 end
 
---------------------------------------------------
--- ACTIVAR
---------------------------------------------------
-if _G.NPC_HP_ESP then
-
-	for _,v in ipairs(Enemies:GetChildren()) do
-		create(v)
-	end
-
-	table.insert(_G.NPC_HP_CONNS,
-		Enemies.ChildAdded:Connect(function(v)
-			task.wait(0.2)
-			create(v)
-		end)
-	)
-
-	-- 🔥 UN SOLO LOOP GLOBAL (no lag)
-	table.insert(_G.NPC_HP_CONNS,
-		RunService.RenderStepped:Connect(function()
-			for _,data in pairs(_G.NPC_HP_CONNS) do
-				if typeof(data) == "table" then
-					local hum = data.hum
-					local txt = data.label
-
-					if hum and hum.Parent and txt then
-						txt.Text = "HP: " .. math.floor(hum.Health)
-					end
-				end
-			end
-		end)
-	)
-
---------------------------------------------------
--- DESACTIVAR
---------------------------------------------------
-else
-
-	for _,c in pairs(_G.NPC_HP_CONNS) do
-		pcall(function()
-			if typeof(c) == "RBXScriptConnection" then
-				c:Disconnect()
-			end
-		end)
-	end
-
-	_G.NPC_HP_CONNS = {}
-
-	removeAll()
-
+for _,v in ipairs(Enemies:GetChildren()) do
+	create(v)
 end
+
+Enemies.ChildAdded:Connect(function(v)
+	task.wait(0.2)
+	create(v)
+end)
